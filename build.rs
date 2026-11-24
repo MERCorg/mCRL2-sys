@@ -96,7 +96,7 @@ fn main() {
         "io.cpp",
         "pbes.cpp",
         "pbes_explorer.cpp",
-        "pgsolver.cpp",
+        "pgsolver_io.cpp",
     ];
 
     let process_source_files = ["process.cpp"];
