@@ -42,13 +42,35 @@ std::unique_ptr<detail::RewriterJitty> mcrl2_create_rewriter_jitty(const data::d
 
 #ifdef MCRL2_ENABLE_JITTYC
 
+/// Creates a compiling rewriter, which generates C++ code for the rewrite rules
+/// of \p specification and compiles it with \p compile_script into a shared
+/// library that is loaded into this process.
+///
+/// mCRL2 only reads the script location from the MCRL2_COMPILEREWRITER
+/// environment variable, so it is set here when the user has not set it. Note
+/// that setenv is not thread safe with respect to concurrent getenv calls.
+std::unique_ptr<detail::RewriterCompilingJitty> mcrl2_create_rewriter_jittyc(const data::data_specification& specification,
+    rust::Str compile_script);
+
 inline
-std::unique_ptr<detail::RewriterCompilingJitty> mcrl2_create_rewriter_jittyc(const data::data_specification& specification)
+std::unique_ptr<atermpp::aterm> mcrl2_rewriter_jittyc_rewrite(detail::RewriterCompilingJitty& rewriter,
+    const atermpp::detail::_aterm& term)
 {
-  return std::make_unique<detail::RewriterCompilingJitty>(specification, used_data_equation_selector(specification));
+  atermpp::unprotected_aterm_core tmp(&term);
+  detail::RewriterCompilingJitty::substitution_type sigma;
+  return std::make_unique<atermpp::aterm>(rewriter.rewrite(atermpp::down_cast<data_expression>(tmp), sigma));
 }
 
 #endif
+
+inline
+std::unique_ptr<atermpp::aterm> mcrl2_rewriter_jitty_rewrite(detail::RewriterJitty& rewriter,
+    const atermpp::detail::_aterm& term)
+{
+  atermpp::unprotected_aterm_core tmp(&term);
+  detail::RewriterJitty::substitution_type sigma;
+  return std::make_unique<atermpp::aterm>(rewriter.rewrite(atermpp::down_cast<data_expression>(tmp), sigma));
+}
 
 std::unique_ptr<atermpp::aterm> mcrl2_data_expression_replace_variables(const atermpp::detail::_aterm& term,
     const rust::Vec<assignment_pair>& sigma);

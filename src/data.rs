@@ -29,10 +29,25 @@ pub mod ffi {
         fn mcrl2_create_rewriter_jitty(data_spec: &data_specification) -> UniquePtr<RewriterJitty>;
 
         /// Creates a compiling rewriter from the given data specification.
+        ///
+        /// `compile_script` is the script that compiles the generated rewriter;
+        /// it is used unless the `MCRL2_COMPILEREWRITER` environment variable is
+        /// set. See [crate::COMPILE_REWRITER_SCRIPT].
         #[cfg(feature = "jittyc")]
         fn mcrl2_create_rewriter_jittyc(
             data_spec: &data_specification,
-        ) -> UniquePtr<RewriterCompilingJitty>;
+            compile_script: &str,
+        ) -> Result<UniquePtr<RewriterCompilingJitty>>;
+
+        /// Rewrites the closed data expression `term` to normal form with the jitty rewriter.
+        fn mcrl2_rewriter_jitty_rewrite(rewriter: Pin<&mut RewriterJitty>, term: &_aterm) -> UniquePtr<aterm>;
+
+        /// Rewrites the closed data expression `term` to normal form with the compiling rewriter.
+        #[cfg(feature = "jittyc")]
+        fn mcrl2_rewriter_jittyc_rewrite(
+            rewriter: Pin<&mut RewriterCompilingJitty>,
+            term: &_aterm,
+        ) -> UniquePtr<aterm>;
 
         #[namespace = "atermpp::detail"]
         type _aterm = crate::atermpp::ffi::_aterm;

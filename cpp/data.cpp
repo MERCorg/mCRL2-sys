@@ -2,6 +2,8 @@
 #include "mcrl2/data/substitutions/mutable_map_substitution.h"
 #include "mcrl2/data/replace.h"
 
+#include <cstdlib>
+
 #include "mcrl2-sys/cpp/data.h"
 #include "mcrl2-sys/src/data.rs.h"
 
@@ -48,5 +50,17 @@ std::unique_ptr<atermpp::aterm> mcrl2_data_parse_data_expression(
   data_expression result = parse_data_expression(std::string(text), var_list, spec);
   return std::make_unique<atermpp::aterm>(result);
 }
+
+#ifdef MCRL2_ENABLE_JITTYC
+
+std::unique_ptr<detail::RewriterCompilingJitty> mcrl2_create_rewriter_jittyc(const data::data_specification& specification,
+    rust::Str compile_script)
+{
+  // Does not overwrite a script that the user has chosen.
+  setenv("MCRL2_COMPILEREWRITER", std::string(compile_script).c_str(), 0);
+  return std::make_unique<detail::RewriterCompilingJitty>(specification, used_data_equation_selector(specification));
+}
+
+#endif // MCRL2_ENABLE_JITTYC
 
 }
