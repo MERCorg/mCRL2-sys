@@ -26,7 +26,7 @@
 
 #include "mcrl2-sys/cpp/assert.h"
 #include "mcrl2-sys/cpp/atermpp.h"
-#include "mcrl2-sys/cpp/data.h" // for the mcrl2::data::assignment_pair declaration.
+#include "mcrl2-sys/cpp/data.h" // for assignment_pair and mcrl2_data_clone_rewriter.
 #include "rust/cxx.h"
 
 #include <cstddef>
@@ -56,18 +56,18 @@ struct pbes_rewrite_context
   std::vector<data::variable> m_assigned;
   pbes_expression m_result; // keeps the rewritten term alive between FFI calls
 
-  pbes_rewrite_context(const data::data_specification& ds, data::rewrite_strategy strategy)
-    : m_datar(ds, strategy), m_R(m_datar, ds)
+  pbes_rewrite_context(const data::data_specification& ds, const data::rewriter& rewriter)
+    : m_datar(data::mcrl2_data_clone_rewriter(rewriter)), m_R(m_datar, ds)
   {}
 };
 
-/// Creates a context whose data rewriter uses \p strategy. Throws when the
-/// rewriter cannot be created.
+/// Creates a context whose data rewriter is a clone of \p rewriter, which must
+/// be a rewriter for \p dataspec.
 inline
 std::unique_ptr<pbes_rewrite_context>
-mcrl2_pbes_create_rewrite_context(const data::data_specification& dataspec, data::rewrite_strategy strategy)
+mcrl2_pbes_create_rewrite_context(const data::data_specification& dataspec, const data::rewriter& rewriter)
 {
-  return std::make_unique<pbes_rewrite_context>(dataspec, strategy);
+  return std::make_unique<pbes_rewrite_context>(dataspec, rewriter);
 }
 
 inline

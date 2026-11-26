@@ -10,6 +10,7 @@
 #include "mcrl2/data/detail/io.h"
 #include "mcrl2/data/detail/rewrite/jitty.h"
 #include "mcrl2/data/parse.h"
+#include "mcrl2/data/rewriter.h"
 #include "mcrl2/data/rewrite_strategy.h"
 #include "mcrl2/data/sort_expression.h"
 #include "mcrl2/data/variable.h"
@@ -28,6 +29,33 @@ namespace mcrl2::data
 
 // Forward declaration
 struct assignment_pair;
+
+/// Creates a data rewriter for \p specification that uses \p strategy. Throws
+/// when the rewriter cannot be created, for example when the compiling rewriter
+/// fails to compile its generated code.
+///
+/// The contexts that rewrite do not use it directly, but each take a clone, see
+/// mcrl2_data_clone_rewriter. A clone of a compiling rewriter shares its compiled
+/// code, so that is generated and compiled only once.
+inline
+std::unique_ptr<rewriter> mcrl2_data_create_rewriter(const data_specification& specification, rewrite_strategy strategy)
+{
+  return std::make_unique<rewriter>(specification, strategy);
+}
+
+/// Returns a copy of \p rewriter with its own internal state, for use by the
+/// calling thread only. This is how the mCRL2 explorer gives every thread its
+/// own rewriter: one rewriter cannot be used in parallel, but several threads
+/// may clone the same rewriter at the same time.
+///
+/// mCRL2 declares clone() as non-const, but it only copies the rewriter.
+inline
+rewriter mcrl2_data_clone_rewriter(const rewriter& rewriter)
+{
+  data::rewriter result = const_cast<data::rewriter&>(rewriter).clone();
+  result.thread_initialise();
+  return result;
+}
 
 inline
 std::unique_ptr<data_specification> mcrl2_data_specification_from_string(rust::Str input)

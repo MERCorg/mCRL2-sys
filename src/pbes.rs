@@ -28,12 +28,12 @@ pub mod ffi {
 
         type pbes_rewrite_context;
 
-        /// Creates a quantifier enumerating rewriter whose data rewriter uses
-        /// `strategy`. Returns an error when the rewriter cannot be created.
+        /// Creates a quantifier enumerating rewriter whose data rewriter is a
+        /// clone of `rewriter`, which must be a rewriter for `dataspec`.
         fn mcrl2_pbes_create_rewrite_context(
             dataspec: &data_specification,
-            strategy: RewriteStrategy,
-        ) -> Result<UniquePtr<pbes_rewrite_context>>;
+            rewriter: &rewriter,
+        ) -> UniquePtr<pbes_rewrite_context>;
 
         /// Sets the substitution used by the next `mcrl2_pbes_rewrite_formula`
         /// call. Returns an error when `variables` and `values` differ in
@@ -76,8 +76,7 @@ pub mod ffi {
         type data_specification = crate::data::ffi::data_specification;
 
         #[namespace = "mcrl2::data"]
-        #[cxx_name = "rewrite_strategy"]
-        type RewriteStrategy = crate::data::ffi::RewriteStrategy;
+        type rewriter = crate::data::ffi::rewriter;
 
         fn mcrl2_pbes_data_specification(input: &pbes) -> UniquePtr<data_specification>;
 

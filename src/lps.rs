@@ -82,24 +82,24 @@ pub mod ffi {
 
         /// Creates a learn_successors_context containing a rewriter, substitution, and enumerator.
         ///
-        /// The rewriter uses `strategy`. Returns an error when it cannot be created.
+        /// The context rewrites with a clone of `rewriter`, which must be a
+        /// rewriter for the data specification of `spec`.
         fn mcrl2_lps_create_learn_successors_context(
             spec: &stochastic_specification,
-            strategy: RewriteStrategy,
-        ) -> Result<UniquePtr<learn_successors_context>>;
+            rewriter: &rewriter,
+        ) -> UniquePtr<learn_successors_context>;
 
         #[namespace = "mcrl2::data"]
         type data_specification = crate::data::ffi::data_specification;
 
         #[namespace = "mcrl2::data"]
-        #[cxx_name = "rewrite_strategy"]
-        type RewriteStrategy = crate::data::ffi::RewriteStrategy;
+        type rewriter = crate::data::ffi::rewriter;
 
         /// Creates a learn_successors_context from a data specification alone (used when no LPS is available).
         fn mcrl2_lps_create_learn_successors_context_from_data_spec(
             data_spec: &data_specification,
-            strategy: RewriteStrategy,
-        ) -> Result<UniquePtr<learn_successors_context>>;
+            rewriter: &rewriter,
+        ) -> UniquePtr<learn_successors_context>;
 
         /// Assign variables in the context substitution (sigma). Returns an
         /// error when `variables` and `values` differ in length.

@@ -37,7 +37,9 @@ use mcrl2_sys::cxx::Exception;
 use mcrl2_sys::cxx::UniquePtr;
 use mcrl2_sys::data::ffi::RewriteStrategy;
 use mcrl2_sys::data::ffi::assignment_pair;
+use mcrl2_sys::data::ffi::data_specification;
 use mcrl2_sys::data::ffi::mcrl2_create_rewriter_jitty;
+use mcrl2_sys::data::ffi::mcrl2_data_create_rewriter;
 use mcrl2_sys::data::ffi::mcrl2_data_expression_remove_index;
 use mcrl2_sys::data::ffi::mcrl2_data_expression_replace_variables;
 use mcrl2_sys::data::ffi::mcrl2_data_parse_data_expression;
@@ -49,6 +51,7 @@ use mcrl2_sys::data::ffi::mcrl2_data_specification_user_defined_equations;
 use mcrl2_sys::data::ffi::mcrl2_data_specification_user_defined_mappings;
 use mcrl2_sys::data::ffi::mcrl2_data_specification_user_defined_sorts;
 use mcrl2_sys::data::ffi::mcrl2_pbes_expression_replace_variables;
+use mcrl2_sys::data::ffi::rewriter;
 use mcrl2_sys::lps::ffi::mcrl2_lps_action_summand;
 use mcrl2_sys::lps::ffi::mcrl2_lps_action_summand_assignments;
 use mcrl2_sys::lps::ffi::mcrl2_lps_action_summand_condition;
@@ -89,6 +92,11 @@ use mcrl2_sys::pbes::ffi::mcrl2_stategraph_local_algorithm_equations;
 use mcrl2_sys::pbes::ffi::mcrl2_stategraph_local_algorithm_run;
 use mcrl2_sys::pbes::ffi::pbes;
 use mcrl2_sys::pbes::ffi::pbes_equation;
+
+/// Returns a jitty rewriter for `spec`, which the contexts under test clone.
+fn jitty_rewriter(spec: &data_specification) -> UniquePtr<rewriter> {
+    mcrl2_data_create_rewriter(spec, RewriteStrategy::Jitty).expect("the rewriter should be built")
+}
 
 /// The aterm pool is global mutable state and these tests share one process, so
 /// they run one at a time.
@@ -188,8 +196,7 @@ fn pbes_rewrite_set_assignments_rejects_a_length_mismatch() {
     let value = mcrl2_aterm_get_argument(unsafe { &*parameters }, 0);
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context =
-        mcrl2_pbes_create_rewrite_context(&spec, RewriteStrategy::Jitty).expect("the context should be built");
+    let mut context = mcrl2_pbes_create_rewrite_context(&spec, &jitty_rewriter(&spec));
 
     // Without the length check the loop indexes `values` up to `variables.len()`
     // and reads past the end of the slice.
@@ -218,8 +225,7 @@ fn lps_set_assignments_rejects_a_length_mismatch() {
     let value = mcrl2_aterm_get_argument(unsafe { &*parameters }, 0);
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context = mcrl2_lps_create_learn_successors_context_from_data_spec(&spec, RewriteStrategy::Jitty)
-        .expect("the context should be built");
+    let mut context = mcrl2_lps_create_learn_successors_context_from_data_spec(&spec, &jitty_rewriter(&spec));
 
     let error = mcrl2_lps_set_assignments(context.pin_mut(), &[b, b], &[value])
         .expect_err("two variables and one value must be rejected");
@@ -241,8 +247,7 @@ fn pbes_rewrite_context_forgets_the_previous_assignment() {
     let true_term = mcrl2_aterm_get_argument(unsafe { &*parameters }, 0);
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context =
-        mcrl2_pbes_create_rewrite_context(&spec, RewriteStrategy::Jitty).expect("the context should be built");
+    let mut context = mcrl2_pbes_create_rewrite_context(&spec, &jitty_rewriter(&spec));
 
     mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[b], &[true_term]).expect("assign b");
     let substituted = unsafe { mcrl2_pbes_rewrite_formula(context.pin_mut(), &*b) }.expect("rewrite under b := true");
@@ -272,8 +277,7 @@ fn pbes_rewrite_formula_does_not_grow_the_term_pool() {
     let formula = pbes.formula();
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context =
-        mcrl2_pbes_create_rewrite_context(&spec, RewriteStrategy::Jitty).expect("the context should be built");
+    let mut context = mcrl2_pbes_create_rewrite_context(&spec, &jitty_rewriter(&spec));
     mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[], &[]).expect("an empty assignment");
 
     let mut sizes = Vec::new();
@@ -800,7 +804,7 @@ fn lps_enumerate_rewrites_the_multi_action_and_keeps_process_parameters_assigned
     let five = mcrl2_aterm_get_argument(unsafe { &*mcrl2_lps_process_initializer_expressions(&init) }, 0);
 
     let mut context =
-        mcrl2_lps_create_learn_successors_context(&lps, RewriteStrategy::Jitty).expect("the context should be built");
+        mcrl2_lps_create_learn_successors_context(&lps, &jitty_rewriter(&mcrl2_lps_data_specification(&lps)));
     mcrl2_lps_set_assignments(context.pin_mut(), &[p], &[five]).expect("assign p := 5");
 
     let mut solutions: Vec<EnumerateSolution> = Vec::new();
@@ -883,7 +887,7 @@ fn lps_enumerate_does_not_grow_the_term_pool() {
     let assignments = mcrl2_lps_action_summand_assignments(&summand);
 
     let mut context =
-        mcrl2_lps_create_learn_successors_context(&lps, RewriteStrategy::Jitty).expect("the context should be built");
+        mcrl2_lps_create_learn_successors_context(&lps, &jitty_rewriter(&mcrl2_lps_data_specification(&lps)));
 
     let mut sizes = Vec::new();
     for _ in 0..3 {

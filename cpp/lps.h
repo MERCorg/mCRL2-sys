@@ -22,6 +22,7 @@
 #include "mcrl2/data/substitutions/mutable_indexed_substitution.h"
 #include "mcrl2/utilities/exception.h"
 
+#include "mcrl2-sys/cpp/data.h" // for mcrl2_data_clone_rewriter.
 #include "rust/cxx.h"
 #include <mcrl2/data/rewriter.h>
 #include <mcrl2/data/substitutions/assignment_sequence_substitution.h>
@@ -192,10 +193,9 @@ struct learn_successors_context {
   data::data_expression rewrite_result;
 
   learn_successors_context(const data::data_specification &dataspec,
-                           data::rewrite_strategy strategy)
+                           const data::rewriter &rewriter)
       : m_dataspec(dataspec),
-        rewr(m_dataspec, data::used_data_equation_selector(m_dataspec),
-             strategy),
+        rewr(data::mcrl2_data_clone_rewriter(rewriter)),
         enumerator(rewr, m_dataspec, rewr, id_generator, false) {}
 };
 
@@ -214,22 +214,20 @@ const atermpp::detail::_aterm *
 mcrl2_lps_rewrite_under_sigma(learn_successors_context &context,
                               const atermpp::detail::_aterm &expr);
 
-/// Creates a context whose rewriter uses \p strategy. Throws when the rewriter
-/// cannot be created, for example when the compiling rewriter fails to compile.
+/// Creates a context that rewrites with a clone of \p rewriter, which must be a
+/// rewriter for the data specification of \p spec.
 inline std::unique_ptr<learn_successors_context>
 mcrl2_lps_create_learn_successors_context(const stochastic_specification &spec,
-                                          data::rewrite_strategy strategy) {
-  return std::make_unique<learn_successors_context>(
-      spec.data(), strategy);
+                                          const data::rewriter &rewriter) {
+  return std::make_unique<learn_successors_context>(spec.data(), rewriter);
 }
 
 /// Creates a context from a data specification alone; see
-/// mcrl2_lps_create_learn_successors_context for \p strategy.
+/// mcrl2_lps_create_learn_successors_context for \p rewriter.
 inline std::unique_ptr<learn_successors_context>
 mcrl2_lps_create_learn_successors_context_from_data_spec(
-    const data::data_specification &data_spec, data::rewrite_strategy strategy) {
-  return std::make_unique<learn_successors_context>(
-      data_spec, strategy);
+    const data::data_specification &data_spec, const data::rewriter &rewriter) {
+  return std::make_unique<learn_successors_context>(data_spec, rewriter);
 }
 
 /// Assign variables in the context substitution (sigma).
