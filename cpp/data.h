@@ -10,6 +10,7 @@
 #include "mcrl2/data/detail/io.h"
 #include "mcrl2/data/detail/rewrite/jitty.h"
 #include "mcrl2/data/parse.h"
+#include "mcrl2/data/rewrite_strategy.h"
 #include "mcrl2/data/sort_expression.h"
 #include "mcrl2/data/variable.h"
 
@@ -41,6 +42,13 @@ std::unique_ptr<detail::RewriterJitty> mcrl2_create_rewriter_jitty(const data::d
 }
 
 #ifdef MCRL2_ENABLE_JITTYC
+
+/// Sets the MCRL2_COMPILEREWRITER environment variable, from which every
+/// compiling rewriter reads the script that compiles its generated code, to
+/// \p compile_script unless the user has set it. Must be called before other
+/// threads start, because setenv is not thread safe with respect to concurrent
+/// getenv calls.
+void mcrl2_data_set_compile_rewriter_script(rust::Str compile_script);
 
 /// Creates a compiling rewriter, which generates C++ code for the rewrite rules
 /// of \p specification and compiles it with \p compile_script into a shared

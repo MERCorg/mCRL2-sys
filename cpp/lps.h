@@ -191,9 +191,11 @@ struct learn_successors_context {
   // Keeps the rewritten term alive until the Rust side protects it.
   data::data_expression rewrite_result;
 
-  learn_successors_context(const data::data_specification &dataspec)
+  learn_successors_context(const data::data_specification &dataspec,
+                           data::rewrite_strategy strategy)
       : m_dataspec(dataspec),
-        rewr(m_dataspec, data::used_data_equation_selector(m_dataspec)),
+        rewr(m_dataspec, data::used_data_equation_selector(m_dataspec),
+             strategy),
         enumerator(rewr, m_dataspec, rewr, id_generator, false) {}
 };
 
@@ -212,16 +214,22 @@ const atermpp::detail::_aterm *
 mcrl2_lps_rewrite_under_sigma(learn_successors_context &context,
                               const atermpp::detail::_aterm &expr);
 
+/// Creates a context whose rewriter uses \p strategy. Throws when the rewriter
+/// cannot be created, for example when the compiling rewriter fails to compile.
 inline std::unique_ptr<learn_successors_context>
-mcrl2_lps_create_learn_successors_context(
-    const stochastic_specification &spec) {
-  return std::make_unique<learn_successors_context>(spec.data());
+mcrl2_lps_create_learn_successors_context(const stochastic_specification &spec,
+                                          data::rewrite_strategy strategy) {
+  return std::make_unique<learn_successors_context>(
+      spec.data(), strategy);
 }
 
+/// Creates a context from a data specification alone; see
+/// mcrl2_lps_create_learn_successors_context for \p strategy.
 inline std::unique_ptr<learn_successors_context>
 mcrl2_lps_create_learn_successors_context_from_data_spec(
-    const data::data_specification &data_spec) {
-  return std::make_unique<learn_successors_context>(data_spec);
+    const data::data_specification &data_spec, data::rewrite_strategy strategy) {
+  return std::make_unique<learn_successors_context>(
+      data_spec, strategy);
 }
 
 /// Assign variables in the context substitution (sigma).

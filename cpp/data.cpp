@@ -53,11 +53,16 @@ std::unique_ptr<atermpp::aterm> mcrl2_data_parse_data_expression(
 
 #ifdef MCRL2_ENABLE_JITTYC
 
-std::unique_ptr<detail::RewriterCompilingJitty> mcrl2_create_rewriter_jittyc(const data::data_specification& specification,
-    rust::Str compile_script)
+void mcrl2_data_set_compile_rewriter_script(rust::Str compile_script)
 {
   // Does not overwrite a script that the user has chosen.
   setenv("MCRL2_COMPILEREWRITER", std::string(compile_script).c_str(), 0);
+}
+
+std::unique_ptr<detail::RewriterCompilingJitty> mcrl2_create_rewriter_jittyc(const data::data_specification& specification,
+    rust::Str compile_script)
+{
+  mcrl2_data_set_compile_rewriter_script(compile_script);
   return std::make_unique<detail::RewriterCompilingJitty>(specification, used_data_equation_selector(specification));
 }
 

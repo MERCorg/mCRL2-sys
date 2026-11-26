@@ -1,7 +1,7 @@
 /// Raw bindings to the atermpp library of the mCRL2 toolset.
 ///
 /// # Safety
-/// 
+///
 /// The functions below share a single contract that individual `# Safety`
 /// notes only refine, since the underlying term pool is global mutable state:
 ///
@@ -110,10 +110,7 @@ pub mod ffi {
         /// # Safety
         /// The function symbol and arguments will not be modified unless
         /// garbage collection marks the terms, which is done atomically.
-        unsafe fn mcrl2_aterm_create(
-            function: &_function_symbol,
-            arguments: &[*const _aterm],
-        ) -> *const _aterm;
+        unsafe fn mcrl2_aterm_create(function: &_function_symbol, arguments: &[*const _aterm]) -> *const _aterm;
 
         /// Creates an aterm_int from the given value.
         fn mcrl2_aterm_create_int(value: u64) -> *const _aterm;

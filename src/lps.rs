@@ -20,14 +20,10 @@ pub mod ffi {
         type preprocessed_specification;
 
         /// Loads an LPS from a binary file.
-        fn mcrl2_lps_load_from_lps_file(
-            filename: &str,
-        ) -> Result<UniquePtr<stochastic_specification>>;
+        fn mcrl2_lps_load_from_lps_file(filename: &str) -> Result<UniquePtr<stochastic_specification>>;
 
         /// Loads an LPS from a textual mCRL2 process specification file.
-        fn mcrl2_lps_load_from_text_file(
-            filename: &str,
-        ) -> Result<UniquePtr<stochastic_specification>>;
+        fn mcrl2_lps_load_from_text_file(filename: &str) -> Result<UniquePtr<stochastic_specification>>;
 
         /// Preprocess the LPS in a way that is suitable for symbolic exploration.
         /// Each preprocessing step can be enabled individually.
@@ -48,9 +44,7 @@ pub mod ffi {
         /// Returns the constant substitution (an assignment_list) captured
         /// during preprocessing; empty when replace_constants_by_variables was
         /// not applied.
-        fn mcrl2_preprocessed_specification_constant_assignments(
-            pp: &preprocessed_specification,
-        ) -> *const _aterm;
+        fn mcrl2_preprocessed_specification_constant_assignments(pp: &preprocessed_specification) -> *const _aterm;
 
         fn mcrl2_lps_num_of_action_summands(lps: &stochastic_specification) -> usize;
 
@@ -64,9 +58,7 @@ pub mod ffi {
         ) -> Result<UniquePtr<stochastic_process_initializer>>;
 
         /// Returns a copy of the LPS's data specification.
-        fn mcrl2_lps_data_specification(
-            spec: &stochastic_specification,
-        ) -> UniquePtr<data_specification>;
+        fn mcrl2_lps_data_specification(spec: &stochastic_specification) -> UniquePtr<data_specification>;
 
         /// Pretty-prints a multi-action term using the mCRL2 pretty printer.
         fn mcrl2_lps_multi_action_to_string(input: &_aterm) -> String;
@@ -76,39 +68,38 @@ pub mod ffi {
         /// lifetime.
         fn mcrl2_lps_tau_multi_action() -> *const _aterm;
 
-        fn mcrl2_lps_action_summand_condition(summand: &stochastic_action_summand)
-        -> *const _aterm;
+        fn mcrl2_lps_action_summand_condition(summand: &stochastic_action_summand) -> *const _aterm;
 
-        fn mcrl2_lps_action_summand_multi_action(
-            summand: &stochastic_action_summand,
-        ) -> *const _aterm;
+        fn mcrl2_lps_action_summand_multi_action(summand: &stochastic_action_summand) -> *const _aterm;
 
-        fn mcrl2_lps_action_summand_summation_variables(
-            summand: &stochastic_action_summand,
-        ) -> *const _aterm;
+        fn mcrl2_lps_action_summand_summation_variables(summand: &stochastic_action_summand) -> *const _aterm;
 
-        fn mcrl2_lps_action_summand_assignments(
-            summand: &stochastic_action_summand,
-        ) -> *const _aterm;
+        fn mcrl2_lps_action_summand_assignments(summand: &stochastic_action_summand) -> *const _aterm;
 
         fn mcrl2_lps_process_parameters(lps: &stochastic_specification) -> *const _aterm;
 
-        fn mcrl2_lps_process_initializer_expressions(
-            init: &stochastic_process_initializer,
-        ) -> *const _aterm;
+        fn mcrl2_lps_process_initializer_expressions(init: &stochastic_process_initializer) -> *const _aterm;
 
         /// Creates a learn_successors_context containing a rewriter, substitution, and enumerator.
+        ///
+        /// The rewriter uses `strategy`. Returns an error when it cannot be created.
         fn mcrl2_lps_create_learn_successors_context(
             spec: &stochastic_specification,
-        ) -> UniquePtr<learn_successors_context>;
+            strategy: RewriteStrategy,
+        ) -> Result<UniquePtr<learn_successors_context>>;
 
-        /// Creates a learn_successors_context from a data specification alone (used when no LPS is available).
         #[namespace = "mcrl2::data"]
         type data_specification = crate::data::ffi::data_specification;
 
+        #[namespace = "mcrl2::data"]
+        #[cxx_name = "rewrite_strategy"]
+        type RewriteStrategy = crate::data::ffi::RewriteStrategy;
+
+        /// Creates a learn_successors_context from a data specification alone (used when no LPS is available).
         fn mcrl2_lps_create_learn_successors_context_from_data_spec(
             data_spec: &data_specification,
-        ) -> UniquePtr<learn_successors_context>;
+            strategy: RewriteStrategy,
+        ) -> Result<UniquePtr<learn_successors_context>>;
 
         /// Assign variables in the context substitution (sigma). Returns an
         /// error when `variables` and `values` differ in length.
@@ -152,7 +143,7 @@ pub mod ffi {
         /// The solution can be cached and replayed via `mcrl2_lps_compute_successor`.
         ///
         /// # Safety
-        /// 
+        ///
         /// As for `mcrl2_lps_enumerate`: every `&[*const _aterm]` slice and the
         /// `*const _aterm` multi-action pointer passed to `callback` are only
         /// valid for the duration of that call. The callback must copy/protect
@@ -174,7 +165,7 @@ pub mod ffi {
         /// read-parameter assignments of the source state.
         ///
         /// # Safety
-        /// 
+        ///
         /// The `summation_values` terms must be alive (protected) for the
         /// duration of the call. As for `mcrl2_lps_enumerate`, the
         /// `&[*const _aterm]` slice and the `*const _aterm` multi-action pointer

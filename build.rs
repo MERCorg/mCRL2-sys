@@ -105,10 +105,7 @@ fn main() {
     let mut build_dparser = cc::Build::new();
     build_dparser
         .include(mcrl2_path.join("3rd-party/dparser"))
-        .files(add_prefix(
-            mcrl2_path.join("3rd-party/dparser"),
-            &dparser_source_files,
-        ));
+        .files(add_prefix(mcrl2_path.join("3rd-party/dparser"), &dparser_source_files));
 
     add_compile_flags(&mut build_dparser, &mcrl2_path);
     build_dparser.compile("dparser");
@@ -157,18 +154,9 @@ fn main() {
             mcrl2_path.join("libraries/atermpp/source"),
             &atermpp_source_files,
         ))
-        .files(add_prefix(
-            mcrl2_path.join("libraries/core/source"),
-            &core_source_files,
-        ))
-        .files(add_prefix(
-            mcrl2_path.join("libraries/data/source"),
-            &data_source_files,
-        ))
-        .files(add_prefix(
-            mcrl2_path.join("libraries/lps/source"),
-            &lps_source_files,
-        ))
+        .files(add_prefix(mcrl2_path.join("libraries/core/source"), &core_source_files))
+        .files(add_prefix(mcrl2_path.join("libraries/data/source"), &data_source_files))
+        .files(add_prefix(mcrl2_path.join("libraries/lps/source"), &lps_source_files))
         .files(add_prefix(
             mcrl2_path.join("libraries/pbes/source"),
             &pbes_sources_files,
@@ -272,8 +260,7 @@ fn link_compression_library(cpptrace_lib_dir: &Path, name: &str) {
         return;
     }
 
-    let arch =
-        std::env::var("CARGO_CFG_TARGET_ARCH").expect("cargo should always set this variable");
+    let arch = std::env::var("CARGO_CFG_TARGET_ARCH").expect("cargo should always set this variable");
     let directories = [
         PathBuf::from(format!("/usr/lib/{arch}-linux-gnu")),
         PathBuf::from("/usr/lib64"),
@@ -305,10 +292,7 @@ fn link_compression_library(cpptrace_lib_dir: &Path, name: &str) {
         }
     }
 
-    cargo_emit::warning!(
-        "Could not find lib{} to link, assuming that it is not required.",
-        name
-    );
+    cargo_emit::warning!("Could not find lib{} to link, assuming that it is not required.", name);
 }
 
 // Enable various additional debug defines based on the current profile.
@@ -389,10 +373,7 @@ fn add_compile_flags(build: &mut Build, mcrl2_path: &Path) {
 
 /// \returns A vector of paths where prefix is prepended to every path in paths.
 fn add_prefix<P: AsRef<Path>>(prefix: P, paths: &[&str]) -> Vec<PathBuf> {
-    paths
-        .iter()
-        .map(|path| prefix.as_ref().join(path))
-        .collect()
+    paths.iter().map(|path| prefix.as_ref().join(path)).collect()
 }
 
 /// Writes the `mcrl2compilerewriter` script that the compiling rewriter

@@ -8,12 +8,45 @@ pub mod ffi {
         pub rhs: *const _aterm,
     }
 
+    /// The strategy of an mCRL2 data rewriter, bound to `data::rewrite_strategy`.
+    ///
+    /// mCRL2 only declares the compiling strategies when the compiling rewriter
+    /// is enabled, which shifts the value of `jitty_prover`. Hence the explicit
+    /// discriminants, and the two declarations of [RewriteStrategy::JittyProver].
+    #[cxx_name = "rewrite_strategy"]
+    #[repr(i32)]
+    enum RewriteStrategy {
+        /// The just-in-time rewriter, `jitty` in mCRL2.
+        #[cxx_name = "jitty"]
+        Jitty = 0,
+        /// The compiling just-in-time rewriter, `jittyc` in mCRL2.
+        #[cfg(feature = "jittyc")]
+        #[cxx_name = "jitty_compiling"]
+        JittyCompiling = 1,
+        /// The just-in-time rewriter with a prover for conditions, `jittyp` in mCRL2.
+        #[cfg(feature = "jittyc")]
+        #[cxx_name = "jitty_prover"]
+        JittyProver = 2,
+        /// The just-in-time rewriter with a prover for conditions, `jittyp` in mCRL2.
+        #[cfg(not(feature = "jittyc"))]
+        #[cxx_name = "jitty_prover"]
+        JittyProver = 1,
+        /// The compiling just-in-time rewriter with a prover, `jittycp` in mCRL2.
+        #[cfg(feature = "jittyc")]
+        #[cxx_name = "jitty_compiling_prover"]
+        JittyCompilingProver = 3,
+    }
+
     unsafe extern "C++" {
         include!("mcrl2-sys/cpp/data.h");
         include!("mcrl2-sys/cpp/pbes.h");
         include!("mcrl2-sys/cpp/exception.h");
 
         type data_specification;
+
+        /// Defined by mCRL2 itself, so cxx only checks the declaration above.
+        #[cxx_name = "rewrite_strategy"]
+        type RewriteStrategy;
 
         /// Creates a data specification from the given string.
         fn mcrl2_data_specification_from_string(input: &str) -> UniquePtr<data_specification>;
@@ -27,6 +60,13 @@ pub mod ffi {
 
         /// Creates a jitty rewriter from the given data specification.
         fn mcrl2_create_rewriter_jitty(data_spec: &data_specification) -> UniquePtr<RewriterJitty>;
+
+        /// Sets the `MCRL2_COMPILEREWRITER` environment variable, which every
+        /// compiling rewriter reads, to `compile_script` unless it is already
+        /// set. Call it before other threads start: setenv is not thread safe.
+        /// See [crate::COMPILE_REWRITER_SCRIPT].
+        #[cfg(feature = "jittyc")]
+        fn mcrl2_data_set_compile_rewriter_script(compile_script: &str);
 
         /// Creates a compiling rewriter from the given data specification.
         ///
@@ -44,10 +84,8 @@ pub mod ffi {
 
         /// Rewrites the closed data expression `term` to normal form with the compiling rewriter.
         #[cfg(feature = "jittyc")]
-        fn mcrl2_rewriter_jittyc_rewrite(
-            rewriter: Pin<&mut RewriterCompilingJitty>,
-            term: &_aterm,
-        ) -> UniquePtr<aterm>;
+        fn mcrl2_rewriter_jittyc_rewrite(rewriter: Pin<&mut RewriterCompilingJitty>, term: &_aterm)
+        -> UniquePtr<aterm>;
 
         #[namespace = "atermpp::detail"]
         type _aterm = crate::atermpp::ffi::_aterm;
@@ -56,10 +94,7 @@ pub mod ffi {
         type aterm = crate::atermpp::ffi::aterm;
 
         /// Replace variables in the given data expression according to the given substitution sigma.
-        fn mcrl2_data_expression_replace_variables(
-            input: &_aterm,
-            sigma: &Vec<assignment_pair>,
-        ) -> UniquePtr<aterm>;
+        fn mcrl2_data_expression_replace_variables(input: &_aterm, sigma: &Vec<assignment_pair>) -> UniquePtr<aterm>;
 
         /// Replace data variables in a PBES expression according to the given
         /// substitution sigma.
@@ -69,10 +104,7 @@ pub mod ffi {
         /// shared struct per bridge module, so declaring it in `src/pbes.rs`
         /// would force a second Rust type that no `Vec` can be converted to.
         #[namespace = "mcrl2::pbes_system"]
-        fn mcrl2_pbes_expression_replace_variables(
-            input: &_aterm,
-            sigma: &Vec<assignment_pair>,
-        ) -> UniquePtr<aterm>;
+        fn mcrl2_pbes_expression_replace_variables(input: &_aterm, sigma: &Vec<assignment_pair>) -> UniquePtr<aterm>;
 
         // Recognizers for the various variants of data expressions.
         fn mcrl2_data_expression_is_variable(input: &_aterm) -> bool;

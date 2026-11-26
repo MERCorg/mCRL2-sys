@@ -35,6 +35,7 @@ use mcrl2_sys::atermpp::ffi::mcrl2_aterm_print;
 use mcrl2_sys::cxx::CxxVector;
 use mcrl2_sys::cxx::Exception;
 use mcrl2_sys::cxx::UniquePtr;
+use mcrl2_sys::data::ffi::RewriteStrategy;
 use mcrl2_sys::data::ffi::assignment_pair;
 use mcrl2_sys::data::ffi::mcrl2_create_rewriter_jitty;
 use mcrl2_sys::data::ffi::mcrl2_data_expression_remove_index;
@@ -150,10 +151,7 @@ impl TestPbes {
 /// concurrently-running tests, and multiple calls within the same test, never
 /// collide on the same path.
 fn parse_lps_text(salt: &str, text: &str) -> UniquePtr<stochastic_specification> {
-    let path = std::env::temp_dir().join(format!(
-        "mcrl2-sys-regression-{}-{salt}.mcrl2",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("mcrl2-sys-regression-{}-{salt}.mcrl2", std::process::id()));
     std::fs::write(&path, text).expect("the temporary LPS source should be writable");
     let lps = mcrl2_lps_load_from_text_file(path.to_str().expect("a UTF-8 path"));
     std::fs::remove_file(&path).ok();
@@ -190,7 +188,8 @@ fn pbes_rewrite_set_assignments_rejects_a_length_mismatch() {
     let value = mcrl2_aterm_get_argument(unsafe { &*parameters }, 0);
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context = mcrl2_pbes_create_rewrite_context(&spec).expect("the context should be built");
+    let mut context =
+        mcrl2_pbes_create_rewrite_context(&spec, RewriteStrategy::Jitty).expect("the context should be built");
 
     // Without the length check the loop indexes `values` up to `variables.len()`
     // and reads past the end of the slice.
@@ -206,8 +205,7 @@ fn pbes_rewrite_set_assignments_rejects_a_length_mismatch() {
         .expect_err("one variable and two values must be rejected");
 
     // Equal lengths are still accepted.
-    mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[b], &[value])
-        .expect("equal lengths should be accepted");
+    mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[b], &[value]).expect("equal lengths should be accepted");
 }
 
 #[test]
@@ -220,7 +218,8 @@ fn lps_set_assignments_rejects_a_length_mismatch() {
     let value = mcrl2_aterm_get_argument(unsafe { &*parameters }, 0);
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context = mcrl2_lps_create_learn_successors_context_from_data_spec(&spec);
+    let mut context = mcrl2_lps_create_learn_successors_context_from_data_spec(&spec, RewriteStrategy::Jitty)
+        .expect("the context should be built");
 
     let error = mcrl2_lps_set_assignments(context.pin_mut(), &[b, b], &[value])
         .expect_err("two variables and one value must be rejected");
@@ -229,8 +228,7 @@ fn lps_set_assignments_rejects_a_length_mismatch() {
         "unexpected error: {error}"
     );
 
-    mcrl2_lps_set_assignments(context.pin_mut(), &[b], &[value])
-        .expect("equal lengths should be accepted");
+    mcrl2_lps_set_assignments(context.pin_mut(), &[b], &[value]).expect("equal lengths should be accepted");
 }
 
 #[test]
@@ -243,19 +241,18 @@ fn pbes_rewrite_context_forgets_the_previous_assignment() {
     let true_term = mcrl2_aterm_get_argument(unsafe { &*parameters }, 0);
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context = mcrl2_pbes_create_rewrite_context(&spec).expect("the context should be built");
+    let mut context =
+        mcrl2_pbes_create_rewrite_context(&spec, RewriteStrategy::Jitty).expect("the context should be built");
 
     mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[b], &[true_term]).expect("assign b");
-    let substituted =
-        unsafe { mcrl2_pbes_rewrite_formula(context.pin_mut(), &*b) }.expect("rewrite under b := true");
+    let substituted = unsafe { mcrl2_pbes_rewrite_formula(context.pin_mut(), &*b) }.expect("rewrite under b := true");
     assert_eq!(print(substituted), print(true_term), "b := true should be applied");
 
     // The context maintains sigma incrementally rather than clearing it, so an
     // empty assignment has to actively undo the previous one. If it does not,
     // `b` keeps its old value here.
     mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[], &[]).expect("clear the assignment");
-    let unsubstituted =
-        unsafe { mcrl2_pbes_rewrite_formula(context.pin_mut(), &*b) }.expect("rewrite without b");
+    let unsubstituted = unsafe { mcrl2_pbes_rewrite_formula(context.pin_mut(), &*b) }.expect("rewrite without b");
     assert_eq!(
         print(unsubstituted),
         print(b),
@@ -271,13 +268,12 @@ fn pbes_rewrite_formula_does_not_grow_the_term_pool() {
     // away. Each attempt mints fresh variable names from the rewriter's
     // identifier generator, whose counter only ever increases, so unless it is
     // reset per call every rewrite interns names that are never reused.
-    let pbes = TestPbes::parse(
-        "pbes mu X(n: Nat) = forall m: Nat . val(m > 0) || X(n);\n\ninit X(0);",
-    );
+    let pbes = TestPbes::parse("pbes mu X(n: Nat) = forall m: Nat . val(m > 0) || X(n);\n\ninit X(0);");
     let formula = pbes.formula();
 
     let spec = mcrl2_pbes_data_specification(&pbes.pbes);
-    let mut context = mcrl2_pbes_create_rewrite_context(&spec).expect("the context should be built");
+    let mut context =
+        mcrl2_pbes_create_rewrite_context(&spec, RewriteStrategy::Jitty).expect("the context should be built");
     mcrl2_pbes_rewrite_set_assignments(context.pin_mut(), &[], &[]).expect("an empty assignment");
 
     let mut sizes = Vec::new();
@@ -334,14 +330,20 @@ fn replace_propositional_variables_rejects_a_non_permutation() {
         mcrl2_pbes_expression_replace_propositional_variables(unsafe { &*formula }, &vec![0, 0]),
         "[0, 0] is not a permutation",
     );
-    assert!(error.what().contains("Duplicate target index"), "unexpected error: {error}");
+    assert!(
+        error.what().contains("Duplicate target index"),
+        "unexpected error: {error}"
+    );
 
     // A target position beyond the parameter list would be written out of bounds.
     let error = expect_error(
         mcrl2_pbes_expression_replace_propositional_variables(unsafe { &*formula }, &vec![0, 5]),
         "5 is not a parameter position",
     );
-    assert!(error.what().contains("Index out of bounds"), "unexpected error: {error}");
+    assert!(
+        error.what().contains("Index out of bounds"),
+        "unexpected error: {error}"
+    );
 
     // A permutation of the wrong arity cannot describe this PBES. This one is
     // only detected once the traversal reaches an instantiation, which is
@@ -360,9 +362,7 @@ fn replace_propositional_variables_rejects_a_non_permutation() {
 fn stategraph_accessors_reject_an_out_of_range_index() {
     let _guard = lock_pool();
 
-    let pbes = TestPbes::parse(
-        "pbes mu X(n: Nat, b: Bool) = val(n < 3) && X(n + 1, b);\n\ninit X(0, true);",
-    );
+    let pbes = TestPbes::parse("pbes mu X(n: Nat, b: Bool) = val(n < 3) && X(n + 1, b);\n\ninit X(0, true);");
     let algorithm = mcrl2_stategraph_local_algorithm_run(&pbes.pbes).expect("stategraph should run");
 
     let equations = mcrl2_stategraph_local_algorithm_equations(&algorithm);
@@ -444,11 +444,15 @@ fn data_specification_accessors_strip_the_function_symbol_index() {
     // unchanged rather than traversed. Struct constructors are part of the alias
     // and are not function symbols, so they are unaffected.
     assert_eq!(
-        print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_sorts(&spec))),
+        print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_sorts(
+            &spec
+        ))),
         "[SortId(E)]"
     );
     assert_eq!(
-        print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_aliases(&spec))),
+        print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_aliases(
+            &spec
+        ))),
         "[SortRef(SortId(D),SortStruct([StructCons(a,[],),StructCons(b,[],)])),\
 SortRef(SortId(A),SortId(Nat))]"
     );
@@ -483,7 +487,9 @@ fn lps_data_specification_exposes_the_lps_own_sorts() {
     // `sort D = struct a | b` is a struct alias rather than a plain sort (as
     // `data_specification_accessors_strip_the_function_symbol_index` above
     // also shows), so it surfaces under the aliases accessor.
-    let aliases = print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_aliases(&spec)));
+    let aliases = print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_aliases(
+        &spec,
+    )));
     assert!(
         aliases.contains("SortRef(SortId(D)"),
         "the LPS's own sort D should be visible: {aliases}"
@@ -504,8 +510,7 @@ fn data_parse_variables_type_checks_and_preserves_order() {
     let variables = mcrl2_data_parse_variables("w: D; n: Nat;", &spec).expect("w: D; n: Nat; should type check");
     let printed = print(mcrl2_aterm_get_address(&variables));
     assert_eq!(
-        printed,
-        "[DataVarId(w,SortId(D)),DataVarId(n,SortId(Nat))]",
+        printed, "[DataVarId(w,SortId(D)),DataVarId(n,SortId(Nat))]",
         "variables should type check and keep their declared order: {printed}"
     );
 
@@ -557,10 +562,7 @@ fn assignment_pairs_are_shared_between_the_data_and_pbes_bridges() {
 
     // One substitution value, accepted by both bridges. Keeping these as two
     // distinct cxx structs would not compile.
-    let sigma = vec![assignment_pair {
-        lhs: b,
-        rhs: true_term,
-    }];
+    let sigma = vec![assignment_pair { lhs: b, rhs: true_term }];
 
     let data_result = mcrl2_data_expression_replace_variables(unsafe { &*b }, &sigma);
     assert_eq!(print(mcrl2_aterm_get_address(&data_result)), print(true_term));
@@ -662,8 +664,8 @@ fn data_expression_remove_index_strips_nested_op_id_markers() {
     // function symbol, so it is exercised directly on raw terms rather than
     // through a data specification: this pins that it recurses into
     // subterms instead of only stripping the head.
-    let term = mcrl2_aterm_from_string("DataAppl(OpId(f,Bool,0),OpId(c,Bool,1))")
-        .expect("a raw OpId term should parse");
+    let term =
+        mcrl2_aterm_from_string("DataAppl(OpId(f,Bool,0),OpId(c,Bool,1))").expect("a raw OpId term should parse");
     let stripped = mcrl2_data_expression_remove_index(unsafe { &*mcrl2_aterm_get_address(&term) });
     assert_eq!(
         print(mcrl2_aterm_get_address(&stripped)),
@@ -697,13 +699,17 @@ fn lps_data_specification_returns_the_lps_own_data() {
     // The struct sort is a system-recognisable alias, and the mapping that
     // uses it is reported alongside it, so both round trip through the copy
     // handed back by `mcrl2_lps_data_specification`.
-    let aliases = print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_aliases(&spec)));
+    let aliases = print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_aliases(
+        &spec,
+    )));
     assert!(
         aliases.contains("SortId(D)"),
         "the LPS's own sort D should be in its data specification: {aliases}"
     );
 
-    let mappings = print(mcrl2_aterm_get_address(&mcrl2_data_specification_user_defined_mappings(&spec)));
+    let mappings = print(mcrl2_aterm_get_address(
+        &mcrl2_data_specification_user_defined_mappings(&spec),
+    ));
     assert!(
         mappings.contains("OpIdNoIndex(f,"),
         "the LPS's own mapping f should be in its data specification: {mappings}"
@@ -776,8 +782,7 @@ fn lps_enumerate_rewrites_the_multi_action_and_keeps_process_parameters_assigned
         ",
     );
 
-    let summand =
-        mcrl2_lps_action_summand(&lps, 0).expect("the LPS has exactly one action summand");
+    let summand = mcrl2_lps_action_summand(&lps, 0).expect("the LPS has exactly one action summand");
     let condition = mcrl2_lps_action_summand_condition(&summand);
     let multi_action = mcrl2_lps_action_summand_multi_action(&summand);
     let summation_variables = mcrl2_lps_action_summand_summation_variables(&summand);
@@ -794,7 +799,8 @@ fn lps_enumerate_rewrites_the_multi_action_and_keeps_process_parameters_assigned
     let init = mcrl2_lps_process_initializer(&lps).expect("the LPS has an initial state");
     let five = mcrl2_aterm_get_argument(unsafe { &*mcrl2_lps_process_initializer_expressions(&init) }, 0);
 
-    let mut context = mcrl2_lps_create_learn_successors_context(&lps);
+    let mut context =
+        mcrl2_lps_create_learn_successors_context(&lps, RewriteStrategy::Jitty).expect("the context should be built");
     mcrl2_lps_set_assignments(context.pin_mut(), &[p], &[five]).expect("assign p := 5");
 
     let mut solutions: Vec<EnumerateSolution> = Vec::new();
@@ -870,14 +876,14 @@ fn lps_enumerate_does_not_grow_the_term_pool() {
          init P(5);
         ",
     );
-    let summand =
-        mcrl2_lps_action_summand(&lps, 0).expect("the LPS has exactly one action summand");
+    let summand = mcrl2_lps_action_summand(&lps, 0).expect("the LPS has exactly one action summand");
     let condition = mcrl2_lps_action_summand_condition(&summand);
     let multi_action = mcrl2_lps_action_summand_multi_action(&summand);
     let summation_variables = mcrl2_lps_action_summand_summation_variables(&summand);
     let assignments = mcrl2_lps_action_summand_assignments(&summand);
 
-    let mut context = mcrl2_lps_create_learn_successors_context(&lps);
+    let mut context =
+        mcrl2_lps_create_learn_successors_context(&lps, RewriteStrategy::Jitty).expect("the context should be built");
 
     let mut sizes = Vec::new();
     for _ in 0..3 {
@@ -907,9 +913,7 @@ fn lps_enumerate_does_not_grow_the_term_pool() {
 fn pbes_instantiate_global_variables_substitutes_a_representative_value() {
     let _guard = lock_pool();
 
-    let mut pbes = TestPbes::parse(
-        "glob n: Nat;\n\npbes mu X(b: Bool) = val(n < 1) || X(b);\n\ninit X(true);",
-    );
+    let mut pbes = TestPbes::parse("glob n: Nat;\n\npbes mu X(b: Bool) = val(n < 1) || X(b);\n\ninit X(true);");
 
     mcrl2_pbes_instantiate_global_variables(pbes.pbes.pin_mut()).expect("Nat has a representative value");
     let printed = mcrl2_pbes_to_string(&pbes.pbes);
@@ -933,9 +937,7 @@ fn pbes_instantiate_global_variables_rejects_an_uninhabited_sort() {
     // `D` has no constructors, so `representative_generator` cannot produce a
     // closed term of that sort and `instantiate_global_variables` must throw
     // rather than substitute a default-constructed (empty) term.
-    let mut pbes = TestPbes::parse(
-        "sort D;\n\nglob d: D;\n\npbes mu X = val(d == d);\n\ninit X;",
-    );
+    let mut pbes = TestPbes::parse("sort D;\n\nglob d: D;\n\npbes mu X = val(d == d);\n\ninit X;");
 
     let error = expect_error(
         mcrl2_pbes_instantiate_global_variables(pbes.pbes.pin_mut()),
@@ -969,8 +971,7 @@ fn pbes_one_point_rule_substitutes_the_pinned_value() {
 
     // `n == 0` pins n to a single value, so the one point rule replaces
     // `exists n: Nat . n == 0 && X(n)` by `X(0)`.
-    let mut pbes =
-        TestPbes::parse("pbes mu X(m: Nat) = exists n: Nat . val(n == 0) && X(n);\n\ninit X(0);");
+    let mut pbes = TestPbes::parse("pbes mu X(m: Nat) = exists n: Nat . val(n == 0) && X(n);\n\ninit X(0);");
 
     mcrl2_pbes_one_point_rule(pbes.pbes.pin_mut()).expect("the one point rule should apply");
     let printed = mcrl2_pbes_to_string(&pbes.pbes);

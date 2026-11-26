@@ -28,8 +28,11 @@ pub mod ffi {
 
         type pbes_rewrite_context;
 
+        /// Creates a quantifier enumerating rewriter whose data rewriter uses
+        /// `strategy`. Returns an error when the rewriter cannot be created.
         fn mcrl2_pbes_create_rewrite_context(
             dataspec: &data_specification,
+            strategy: RewriteStrategy,
         ) -> Result<UniquePtr<pbes_rewrite_context>>;
 
         /// Sets the substitution used by the next `mcrl2_pbes_rewrite_formula`
@@ -72,6 +75,10 @@ pub mod ffi {
         #[namespace = "mcrl2::data"]
         type data_specification = crate::data::ffi::data_specification;
 
+        #[namespace = "mcrl2::data"]
+        #[cxx_name = "rewrite_strategy"]
+        type RewriteStrategy = crate::data::ffi::RewriteStrategy;
+
         fn mcrl2_pbes_data_specification(input: &pbes) -> UniquePtr<data_specification>;
 
         type pbes_equation;
@@ -91,9 +98,7 @@ pub mod ffi {
         type stategraph_algorithm;
 
         /// Run the state graph algorithm and obtain the result.
-        fn mcrl2_stategraph_local_algorithm_run(
-            input: &pbes,
-        ) -> Result<UniquePtr<stategraph_algorithm>>;
+        fn mcrl2_stategraph_local_algorithm_run(input: &pbes) -> Result<UniquePtr<stategraph_algorithm>>;
 
         #[namespace = "mcrl2::pbes_system::detail"]
         type local_control_flow_graph;
@@ -152,9 +157,7 @@ pub mod ffi {
         fn mcrl2_predicate_variable_copy(input: &predicate_variable) -> Vec<usize>;
 
         /// Returns the propositional variable instantiation of a predicate variable.
-        fn mcrl2_predicate_variable_propositional_variable_instantiation(
-            input: &predicate_variable,
-        ) -> *const _aterm;
+        fn mcrl2_predicate_variable_propositional_variable_instantiation(input: &predicate_variable) -> *const _aterm;
 
         #[namespace = "mcrl2::pbes_system::detail"]
         type local_control_flow_graph_vertex;
@@ -173,19 +176,13 @@ pub mod ffi {
         type _aterm = crate::atermpp::ffi::_aterm;
 
         /// Obtain the index of the variable associated with the vertex.
-        fn mcrl2_local_control_flow_graph_vertex_index(
-            vertex: &local_control_flow_graph_vertex,
-        ) -> usize;
+        fn mcrl2_local_control_flow_graph_vertex_index(vertex: &local_control_flow_graph_vertex) -> usize;
 
         /// Obtain the name of the variable associated with the vertex.
-        fn mcrl2_local_control_flow_graph_vertex_name(
-            vertex: &local_control_flow_graph_vertex,
-        ) -> *const _aterm;
+        fn mcrl2_local_control_flow_graph_vertex_name(vertex: &local_control_flow_graph_vertex) -> *const _aterm;
 
         /// Obtain the value of the variable associated with the vertex.
-        fn mcrl2_local_control_flow_graph_vertex_value(
-            vertex: &local_control_flow_graph_vertex,
-        ) -> *const _aterm;
+        fn mcrl2_local_control_flow_graph_vertex_value(vertex: &local_control_flow_graph_vertex) -> *const _aterm;
 
         /// Obtain the outgoing edges of the vertex.
         fn mcrl2_local_control_flow_graph_vertex_outgoing_edges(
@@ -225,11 +222,7 @@ pub mod ffi {
         fn mcrl2_srf_pbes_resolve_summand_variable_name_clashes(input: Pin<&mut srf_pbes>) -> Result<()>;
 
         /// Directly unify all parameters of a pbes without converting to SRF first.
-        fn mcrl2_pbes_unify_parameters(
-            input: Pin<&mut pbes>,
-            ignore_ce_equations: bool,
-            reset: bool,
-        ) -> Result<()>;
+        fn mcrl2_pbes_unify_parameters(input: Pin<&mut pbes>, ignore_ce_equations: bool, reset: bool) -> Result<()>;
 
         /// Returns true iff the PBES contains counter-example equations, i.e.
         /// equations for variables named `Zpos_*` or `Zneg_*`.
@@ -262,10 +255,7 @@ pub mod ffi {
         fn mcrl2_pbes_order_quantified_variables(input: Pin<&mut pbes>) -> Result<()>;
 
         /// Returns the summands of the given srf_equation.
-        fn mcrl2_srf_equations_summands(
-            result: Pin<&mut CxxVector<srf_summand>>,
-            input: &srf_equation,
-        );
+        fn mcrl2_srf_equations_summands(result: Pin<&mut CxxVector<srf_summand>>, input: &srf_equation);
 
         #[namespace = "atermpp"]
         type aterm = crate::atermpp::ffi::aterm;
@@ -290,8 +280,7 @@ pub mod ffi {
         unsafe fn mcrl2_srf_pbes_equation_variable(equation: &srf_equation) -> *const _aterm;
 
         /// Build a data::assignment_list from two parallel term-lists (data::variable_list and data::data_expression_list).
-        fn mcrl2_make_data_assignment_list(variables: &_aterm, values: &_aterm)
-        -> UniquePtr<aterm>;
+        fn mcrl2_make_data_assignment_list(variables: &_aterm, values: &_aterm) -> UniquePtr<aterm>;
 
         // NOTE: mcrl2_pbes_expression_replace_variables is declared in the data
         // bridge (`src/data.rs`), so that it can share the `assignment_pair`

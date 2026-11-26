@@ -56,16 +56,18 @@ struct pbes_rewrite_context
   std::vector<data::variable> m_assigned;
   pbes_expression m_result; // keeps the rewritten term alive between FFI calls
 
-  explicit pbes_rewrite_context(const data::data_specification& ds)
-    : m_datar(ds), m_R(m_datar, ds)
+  pbes_rewrite_context(const data::data_specification& ds, data::rewrite_strategy strategy)
+    : m_datar(ds, strategy), m_R(m_datar, ds)
   {}
 };
 
+/// Creates a context whose data rewriter uses \p strategy. Throws when the
+/// rewriter cannot be created.
 inline
 std::unique_ptr<pbes_rewrite_context>
-mcrl2_pbes_create_rewrite_context(const data::data_specification& dataspec)
+mcrl2_pbes_create_rewrite_context(const data::data_specification& dataspec, data::rewrite_strategy strategy)
 {
-  return std::make_unique<pbes_rewrite_context>(dataspec);
+  return std::make_unique<pbes_rewrite_context>(dataspec, strategy);
 }
 
 inline
