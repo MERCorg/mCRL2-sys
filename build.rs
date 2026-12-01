@@ -409,6 +409,9 @@ const COMPILE_REWRITER_LIBRARIES: [&str; 4] = ["utilities", "atermpp", "core", "
 ///
 /// The resulting library resolves the mCRL2 symbols from the executable, so the
 /// executable must export them (`-rdynamic` on Linux).
+///
+/// In release builds the script leaves out the debug flags and uses link time
+/// optimisation; see the comments in the body for the reasons.
 #[cfg(feature = "jittyc")]
 fn write_compile_rewriter_script(build: &Build, mcrl2_path: &Path, mcrl2_workarounds_path: &Path) {
     use std::fmt::Write as _;
@@ -427,17 +430,34 @@ fn write_compile_rewriter_script(build: &Build, mcrl2_path: &Path, mcrl2_workaro
     // Quotes an argument for a POSIX shell.
     let quote = |arg: &str| format!("'{}'", arg.replace('\'', r"'\''"));
 
-    // The include paths are replaced by the staged headers, all other flags are
-    // passed on as is. cc passes an include path as two arguments: `-I` followed
-    // by the path.
+    // In release builds the generated code is compiled without debug
+    // information, which takes a third of the compile time and half of the
+    // memory without changing the speed of the rewriter, and with link time
+    // optimisation. The latter can, especially for GCC, reduce the overall
+    // compile time significantly.
+    let release = std::env::var("PROFILE").expect("cargo should always set this variable") == "release";
+
+    // The include paths are replaced by the staged headers, and in release builds
+    // the debug flags are dropped; all other flags are passed on as is. cc passes
+    // an include path as two arguments: `-I` followed by the path.
     let mut cxxflags = String::new();
+    let mut lto_ldflags = String::new();
     let mut args = compiler.args().iter().map(|arg| arg.to_string_lossy());
     while let Some(arg) = args.next() {
         if arg == "-I" {
             args.next().expect("-I is followed by a path");
+        } else if release && arg.starts_with("-g") {
+            continue;
         } else {
+            if release && arg.starts_with("-O") {
+                write!(lto_ldflags, " -fPIC {} -flto=auto", quote(&arg)).unwrap();
+            }
             write!(cxxflags, " {}", quote(&arg)).unwrap();
         }
+    }
+
+    if release {
+        cxxflags.push_str(" -flto");
     }
 
     // The workarounds provide the generated `toolset_version_const.h` of utilities.
@@ -463,7 +483,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 (echo "$1" &&
 "$CXX" -c -fPIC{cxxflags} -I"$SCRIPT_DIR/{include_dir}" -o "$1.o" "$1" > "$1.log" 2>&1 &&
 echo "$1.o" &&
-"$CXX" {ldflags} -o "$1.bin" "$1.o" >> "$1.log" 2>&1 &&
+"$CXX" {ldflags}{lto_ldflags} -o "$1.bin" "$1.o" >> "$1.log" 2>&1 &&
 echo "$1.log" &&
 echo "$1.bin") || (
 echo "Compilation log:" &&
