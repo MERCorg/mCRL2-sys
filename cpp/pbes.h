@@ -22,6 +22,7 @@
 #include "mcrl2/pbes/srf_pbes.h"
 #include "mcrl2/pbes/transformations.h"
 #include "mcrl2/pbes/unify_parameters.h"
+#include "mcrl2/pbes/detail/srf_transformations.h"
 #include "mcrl2/utilities/exception.h"
 
 #include "mcrl2-sys/cpp/assert.h"
@@ -363,6 +364,12 @@ void mcrl2_srf_pbes_resolve_summand_variable_name_clashes(srf_pbes& p)
   {
     resolve_summand_variable_name_clashes(p, p.equations().front().variable().parameters());
   }
+}
+
+inline
+void mcrl2_srf_pbes_split_conditions(srf_pbes& p, std::size_t granularity)
+{
+  p = split_conditions(p, granularity);
 }
 
 inline

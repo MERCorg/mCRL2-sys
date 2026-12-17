@@ -220,6 +220,13 @@ pub mod ffi {
         /// unified, see `mcrl2_srf_pbes_unify_parameters`.
         fn mcrl2_srf_pbes_resolve_summand_variable_name_clashes(input: Pin<&mut srf_pbes>) -> Result<()>;
 
+        /// Splits the summand conditions of an SRF PBES to obtain more summands with fewer
+        /// dependencies, as `pbessolvesymbolic --split-conditions-unsafe=granularity`: 1 splits
+        /// disjunctive conditions, 2 also splits conjunctive conditions into new equations, and 3
+        /// splits conjunctive conditions with escapes to `X_true`/`X_false` instead. Requires the
+        /// last two equations to be `X_false` and `X_true`, as `pbes2srf` produces them.
+        fn mcrl2_srf_pbes_split_conditions(input: Pin<&mut srf_pbes>, granularity: usize) -> Result<()>;
+
         /// Directly unify all parameters of a pbes without converting to SRF first.
         fn mcrl2_pbes_unify_parameters(input: Pin<&mut pbes>, ignore_ce_equations: bool, reset: bool) -> Result<()>;
 
